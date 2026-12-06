@@ -16,7 +16,12 @@ def load(path: str | Path) -> dict:
     cfg = {k: (dict(v) if isinstance(v, dict) else v) for k, v in DEFAULTS.items()}
     for key in ("server", "sync"):
         cfg[key].update(data.get(key) or {})
+    unknown = set(cfg["sync"]) - set(DEFAULTS["sync"])
+    if unknown:
+        raise ValueError(f"unknown sync settings: {', '.join(sorted(unknown))}")
     cfg["tvs"] = data.get("tvs") or []
+    if not all(isinstance(t, dict) and t.get("name") for t in cfg["tvs"]):
+        raise ValueError("every TV in config needs a name")
     names = [t["name"] for t in cfg["tvs"]]
     if len(names) != len(set(names)):
         raise ValueError("TV names in config must be unique")

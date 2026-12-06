@@ -1,8 +1,13 @@
 """Ways of measuring how far each TV is ahead of the slowest one.
 
-Every OffsetSource returns {tv_name: lead_seconds}, where the slowest TV has
-lead 0 and every other TV has a positive lead (how long it must pause).
-Phase 2 adds an AudioXCorrSource with the same interface.
+Every OffsetSource returns {tv_name: lead_seconds}: how far each TV is ahead,
+i.e. how long it must pause. The slowest TV should have lead 0, but
+`SyncEngine.plan` re-bases on the minimum anyway, so a source may report
+offsets against any reference. TVs a source couldn't measure are simply left
+out of the dict and are not touched.
+
+Phase 2 adds an AudioXCorrSource with the same interface; `Controller.sync`
+accepts any OffsetSource.
 """
 from __future__ import annotations
 
@@ -12,7 +17,14 @@ from typing import Callable, Protocol
 
 
 class OffsetSource(Protocol):
-    def leads(self) -> dict[str, float]: ...
+    def leads(self) -> dict[str, float]:
+        """Current best estimate; {} when there isn't enough data yet."""
+
+    def spread(self) -> dict[str, float]:
+        """Per-TV uncertainty in seconds (may be {})."""
+
+    def reset(self) -> None:
+        """Called after a sync moved the boxes: existing measurements are stale."""
 
 
 class ManualTapSource:
@@ -41,6 +53,12 @@ class ManualTapSource:
     def reset(self) -> None:
         for v in self.taps.values():
             v.clear()
+
+    def shift(self, tv: str, seconds: float) -> None:
+        """`tv` was paused for `seconds` (a nudge), so it now shows everything
+        that much later. Move its recorded taps to match, keeping the user's
+        other taps valid instead of silently mixing before/after positions."""
+        self.taps[tv] = [t + seconds for t in self.taps[tv]]
 
     def complete_rounds(self) -> int:
         return min((len(v) for v in self.taps.values()), default=0)

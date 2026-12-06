@@ -5,7 +5,12 @@ from abc import ABC, abstractmethod
 
 
 class Device(ABC):
-    """A streaming box that can be paused/resumed over the LAN."""
+    """A streaming box that can be paused/resumed over the LAN.
+
+    Drivers only talk to the box. Ordering (no ping during a hold, no two
+    holds on one box) and the "never leave a box paused" retries live in
+    `SyncEngine`, so drivers stay simple.
+    """
 
     driver = "base"
 
@@ -16,10 +21,19 @@ class Device(ABC):
         self.latency_s: float | None = None  # last measured command round-trip
 
     @abstractmethod
-    async def pause(self) -> None: ...
+    async def pause(self) -> float | None:
+        """Pause playback.
+
+        If the driver does some I/O before it sends the actual pause command
+        (e.g. a state query), return `time.perf_counter()` taken just before
+        sending it, so the hold timer starts at the right moment. Otherwise
+        return None.
+        """
 
     @abstractmethod
-    async def play(self) -> None: ...
+    async def play(self) -> None:
+        """Resume playback. Must be safe to call again if a previous call
+        failed part-way (the engine retries it)."""
 
     async def _ping(self) -> None:
         """Cheap request that proves the box is reachable. Override per driver."""

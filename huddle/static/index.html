@@ -28,6 +28,7 @@
   button.small { border:1px solid var(--line); background:transparent; color:var(--text); border-radius:10px;
                  padding:9px 4px; font-size:14px; }
   button.small:active { background:var(--line); }
+  button.small:disabled { opacity:.4; }
   .lead { font-variant-numeric:tabular-nums; }
   .lead.ref { color:var(--accent); } .lead.hold { color:var(--warn); }
   .actions { position:sticky; bottom:12px; display:flex; gap:10px; margin-top:16px; }
@@ -103,6 +104,8 @@ function render(st) {
       `${tv.driver}${tv.host ? " · " + tv.host : ""} · taps ${tv.taps}` +
       (tv.latency_ms != null ? ` · ${tv.latency_ms} ms` : "") +
       (spread != null ? ` · ±${spread.toFixed(2)}s` : "") + (tv.busy ? " · paused…" : "");
+    // the server refuses nudges during a sync or while this TV is already paused
+    el.querySelectorAll('[data-act="nudge"]').forEach(b => b.disabled = st.syncing || tv.busy);
   }
   $("#sync").disabled = st.rounds === 0 || st.syncing;
   $("#sync").textContent = st.syncing ? "Syncing…" : st.rounds ? `Sync (${st.rounds} cue${st.rounds > 1 ? "s" : ""})` : "Sync";

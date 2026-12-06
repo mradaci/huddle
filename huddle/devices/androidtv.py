@@ -37,24 +37,28 @@ class AndroidTVDevice(Device):
         return PythonRSASigner(priv.with_suffix(".pub").read_text(), priv.read_text())
 
     async def _connect(self):
-        async with self._lock:
-            if self._dev is not None and self._dev.available:
-                return self._dev
-            from adb_shell.adb_device_async import AdbDeviceTcpAsync
+        # caller holds self._lock
+        if self._dev is not None and self._dev.available:
+            return self._dev
+        from adb_shell.adb_device_async import AdbDeviceTcpAsync
 
-            dev = AdbDeviceTcpAsync(self.host, self.port, default_transport_timeout_s=5.0)
-            signer = await asyncio.to_thread(self._signer)
-            await dev.connect(rsa_keys=[signer], auth_timeout_s=30)
-            self._dev = dev
-            return dev
+        dev = AdbDeviceTcpAsync(self.host, self.port, default_transport_timeout_s=5.0)
+        signer = await asyncio.to_thread(self._signer)
+        await dev.connect(rsa_keys=[signer], auth_timeout_s=30)
+        self._dev = dev
+        return dev
 
     async def _shell(self, cmd: str) -> str:
-        try:
-            dev = await self._connect()
-            return await dev.shell(cmd)
-        except Exception:
-            await self.close()
-            raise
+        # One command at a time per connection: adb-shell isn't safe for
+        # concurrent use, and a failed command tears the connection down,
+        # which must not happen under another in-flight command.
+        async with self._lock:
+            try:
+                dev = await self._connect()
+                return await dev.shell(cmd)
+            except Exception:
+                await self.close()
+                raise
 
     async def pause(self) -> None:
         await self._shell(f"input keyevent {KEYCODE_MEDIA_PAUSE}")

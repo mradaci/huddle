@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 
 from .base import Device
+
+log = logging.getLogger(__name__)
 
 
 class AppleTVDevice(Device):
@@ -30,8 +33,20 @@ class AppleTVDevice(Device):
             conf = confs[0]
             if self.credentials:
                 conf.set_credentials(Protocol.Companion, self.credentials)
-            self._atv = await pyatv.connect(conf, loop)
-            return self._atv
+            atv = await pyatv.connect(conf, loop)
+            atv.listener = self  # pyatv keeps only a weak ref; self outlives the connection
+            self._atv = atv
+            return atv
+
+    # pyatv DeviceListener callbacks: forget a dead connection so the next
+    # call (or ping) reconnects instead of reporting a stale "online".
+    def connection_lost(self, exception: Exception) -> None:
+        log.warning("%s: connection lost (%s)", self.name, exception)
+        self._atv = None
+        self.online = False
+
+    def connection_closed(self) -> None:
+        self._atv = None
 
     async def _call(self, method: str) -> None:
         try:
@@ -51,6 +66,8 @@ class AppleTVDevice(Device):
         await self._connect()
 
     async def close(self) -> None:
-        if self._atv is not None:
-            self._atv.close()
-            self._atv = None
+        atv, self._atv = self._atv, None
+        if atv is not None:
+            pending = atv.close()  # returns the tasks doing the teardown
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)

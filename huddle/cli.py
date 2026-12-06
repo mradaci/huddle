@@ -43,8 +43,10 @@ def cmd_pair_appletv(args) -> None:
     import pyatv
     from pyatv.const import Protocol
 
+    import yaml
+
     cfg_path = Path(args.config)
-    raw = __import__("yaml").safe_load(cfg_path.read_text())
+    raw = yaml.safe_load(cfg_path.read_text())
     tv = next((t for t in raw["tvs"] if t["name"] == args.name), None)
     if not tv or tv.get("driver") != "appletv":
         sys.exit(f"No appletv entry named {args.name!r} in {cfg_path}")
@@ -55,10 +57,13 @@ def cmd_pair_appletv(args) -> None:
         if not confs:
             sys.exit(f"Apple TV not found at {tv['host']}")
         pairing = await pyatv.pair(confs[0], Protocol.Companion, loop)
-        await pairing.begin()
-        pairing.pin(input("Enter the PIN shown on the TV: ").strip())
-        await pairing.finish()
-        await pairing.close()
+        try:
+            await pairing.begin()
+            pin = await asyncio.to_thread(input, "Enter the PIN shown on the TV: ")
+            pairing.pin(pin.strip())
+            await pairing.finish()
+        finally:
+            await pairing.close()
         if not pairing.has_paired:
             sys.exit("Pairing failed")
         return pairing.service.credentials

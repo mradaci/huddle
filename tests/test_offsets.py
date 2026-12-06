@@ -56,3 +56,11 @@ def test_undo_and_reset():
 def test_unknown_tv():
     with pytest.raises(KeyError):
         ManualTapSource(["A"]).tap("Z")
+
+
+def test_shift_moves_one_tvs_taps_later():
+    c = Clock()
+    s = ManualTapSource(["A", "B"], clock=c)
+    tap_at(s, c, "A", 10.0); tap_at(s, c, "B", 13.0)
+    s.shift("A", 1.0)  # A was nudged back 1s
+    assert s.leads() == pytest.approx({"A": 2.0, "B": 0.0})
