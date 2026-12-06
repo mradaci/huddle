@@ -2,81 +2,154 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Huddle</title>
 <style>
-  :root { --bg:#0e1116; --card:#181d25; --line:#2a313d; --text:#e8ecf1; --dim:#8a94a3;
-          --accent:#3ddc97; --warn:#f5b041; --bad:#ef5b5b; }
+  :root {
+    --bg:#000; --card:#141414; --card-2:#1c1c1c; --line:#262626;
+    --text:#f4f4f4; --dim:#8c8c8c; --faint:#5a5a5a;
+    --green:#3fd16b; --amber:#f2a93b; --red:#ff4d4f; --blue:#4c8dff;
+    --font: "D-DIN", "DIN Alternate", "DIN Next LT Pro", "Bahnschrift", "Roboto Condensed", -apple-system, system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  body { margin:0; font:16px/1.4 -apple-system, system-ui, sans-serif; background:var(--bg); color:var(--text);
-         padding:16px 14px 40px; max-width:560px; margin-inline:auto; }
-  header { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:6px; }
-  h1 { font-size:20px; margin:0; letter-spacing:.3px; }
-  .badge { font-size:12px; color:var(--warn); border:1px solid var(--warn); border-radius:99px; padding:1px 8px; }
-  .hint { color:var(--dim); font-size:14px; margin:0 0 14px; }
-  .tv { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:12px; }
-  .tv-head { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
-  .dot { width:9px; height:9px; border-radius:50%; background:var(--dim); flex:none; }
-  .dot.on { background:var(--accent); } .dot.off { background:var(--bad); }
-  .tv-name { font-weight:600; flex:1; }
-  .meta { color:var(--dim); font-size:13px; }
-  .tap { width:100%; border:0; border-radius:12px; padding:22px 10px; font-size:19px; font-weight:700;
-         background:#24303f; color:var(--text); touch-action:manipulation; }
-  .tap:active { background:var(--accent); color:#06281a; }
-  .row { display:flex; gap:8px; margin-top:8px; }
-  .row button { flex:1; }
-  button.small { border:1px solid var(--line); background:transparent; color:var(--text); border-radius:10px;
-                 padding:9px 4px; font-size:14px; }
-  button.small:active { background:var(--line); }
-  button.small:disabled { opacity:.4; }
-  .lead { font-variant-numeric:tabular-nums; }
-  .lead.ref { color:var(--accent); } .lead.hold { color:var(--warn); }
-  .actions { position:sticky; bottom:12px; display:flex; gap:10px; margin-top:16px; }
-  .primary { flex:2; border:0; border-radius:12px; padding:16px; font-size:18px; font-weight:700;
-             background:var(--accent); color:#06281a; }
-  .primary:disabled { opacity:.4; }
-  .secondary { flex:1; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--text); font-size:15px; }
-  .auto { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:14px; }
-  .auto-head { display:flex; align-items:center; gap:10px; }
-  .auto-title { flex:1; font-weight:600; }
-  .auto-state { margin-top:6px; font-size:14px; color:var(--dim); }
-  .auto-state.good { color:var(--accent); } .auto-state.warn { color:var(--warn); } .auto-state.bad { color:var(--bad); }
-  .switch { position:relative; width:52px; height:30px; flex:none; }
-  .switch input { opacity:0; width:0; height:0; }
-  .slider { position:absolute; inset:0; background:#3a4452; border-radius:99px; transition:.15s; }
-  .slider::before { content:""; position:absolute; width:24px; height:24px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.15s; }
-  .switch input:checked + .slider { background:var(--accent); }
-  .switch input:checked + .slider::before { transform:translateX(22px); }
-  .audio { margin-top:4px; font-size:13px; }
-  .audio.ok { color:var(--accent); } .audio.warn { color:var(--warn); } .audio.bad { color:var(--bad); } .audio.none { color:var(--dim); }
-  #msg { min-height:20px; margin-top:12px; font-size:14px; color:var(--dim); }
-  #msg.err { color:var(--bad); }
+  html, body { background:var(--bg); }
+  body { margin:0 auto; max-width:520px; color:var(--text); font:15px/1.35 var(--font);
+         padding:calc(14px + env(safe-area-inset-top)) 16px calc(150px + env(safe-area-inset-bottom));
+         -webkit-font-smoothing:antialiased; }
+  button { font-family:inherit; color:inherit; }
+  .num { font-variant-numeric:tabular-nums; }
+
+  /* header */
+  .crumb { display:flex; align-items:center; gap:6px; color:var(--dim); font-size:13px; letter-spacing:.2px; }
+  .crumb svg { width:13px; height:13px; }
+  .crumb .tag { margin-left:auto; font:10px var(--mono); color:var(--faint); letter-spacing:.6px; text-transform:uppercase; }
+  .status { display:flex; align-items:center; gap:10px; margin:2px 0 0; font-size:36px; font-weight:700; letter-spacing:-.3px; }
+  .status .pip { width:10px; height:10px; border-radius:50%; background:var(--faint); box-shadow:0 0 12px currentColor; color:var(--faint); }
+  .pip.green { background:var(--green); color:var(--green); }
+  .pip.amber { background:var(--amber); color:var(--amber); }
+  .pip.red { background:var(--red); color:var(--red); }
+  .substatus { color:var(--dim); font-size:14px; min-height:19px; margin-top:2px; }
+
+  /* hero: one lane per TV, slowest TV on the vertical line */
+  .hero { position:relative; margin:22px 0 26px; padding:6px 0; }
+  .hero .ref { position:absolute; top:0; bottom:0; left:22%; width:1px;
+               background:linear-gradient(to bottom, transparent, rgba(255,255,255,.75) 15%, rgba(255,255,255,.75) 85%, transparent);
+               box-shadow:0 0 14px 1px rgba(255,255,255,.35); }
+  .lane { position:relative; height:44px; }
+  .lane .name { position:absolute; left:0; top:4px; font-size:12px; color:var(--dim); max-width:20%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lane .track { position:absolute; left:22%; right:0; top:22px; height:1px; background:var(--line); }
+  .lane .beam { position:absolute; left:22%; top:21px; height:3px; width:0; border-radius:2px;
+                background:linear-gradient(to right, rgba(255,255,255,.15), #fff); box-shadow:0 0 12px rgba(255,255,255,.55);
+                transition:width .6s cubic-bezier(.2,.8,.2,1); }
+  .lane .dot { position:absolute; top:15px; left:22%; width:15px; height:15px; margin-left:-7px; border-radius:50%;
+               background:#fff; box-shadow:0 0 0 4px rgba(255,255,255,.08), 0 0 18px rgba(255,255,255,.6);
+               transition:left .6s cubic-bezier(.2,.8,.2,1), opacity .3s; }
+  .lane .dot.unknown { background:transparent; border:1px dashed var(--faint); box-shadow:none; }
+  .lane .val { position:absolute; right:0; top:2px; font-size:12px; color:var(--dim); }
+  .hero .axis { display:flex; justify-content:space-between; margin-left:22%; padding:4px 0 0 8px; font:10px var(--mono); color:var(--faint); text-transform:uppercase; letter-spacing:.5px; }
+
+  /* list rows (auto sync) */
+  .list { border-top:1px solid var(--line); }
+  .row-item { display:flex; align-items:center; gap:14px; padding:15px 2px; border-bottom:1px solid var(--line); }
+  .row-item svg.ic { width:20px; height:20px; flex:none; stroke:var(--text); fill:none; stroke-width:1.4; }
+  .row-item .lbl { flex:1; min-width:0; }
+  .row-item .lbl b { display:block; font-size:16px; font-weight:700; }
+  .row-item .lbl span { display:block; color:var(--dim); font-size:13px; margin-top:1px; }
+  .link { background:none; border:0; color:var(--dim); font-size:13px; padding:6px 0 6px 8px; }
+  .link:active { color:var(--text); }
+  .switch { position:relative; width:50px; height:30px; flex:none; }
+  .switch input { position:absolute; opacity:0; width:0; height:0; }
+  .switch .sl { position:absolute; inset:0; background:#2b2b2b; border-radius:99px; transition:.2s; }
+  .switch .sl::before { content:""; position:absolute; width:26px; height:26px; left:2px; top:2px; background:#fff; border-radius:50%; transition:.2s; }
+  .switch input:checked + .sl { background:var(--green); }
+  .switch input:checked + .sl::before { transform:translateX(20px); }
+
+  .section { display:flex; align-items:baseline; justify-content:space-between; margin:28px 2px 10px; }
+  .section h2 { margin:0; font-size:20px; font-weight:700; }
+  .section p { margin:0; color:var(--dim); font-size:13px; }
+
+  /* per-TV stat cards */
+  .card { background:var(--card); border-radius:6px; padding:14px 14px 12px; margin-bottom:10px; overflow:hidden; }
+  .card-head { display:flex; align-items:center; gap:8px; }
+  .card-head b { font-size:16px; font-weight:700; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .chip { display:flex; align-items:center; gap:6px; color:var(--dim); font-size:13px; white-space:nowrap; }
+  .chip i { width:7px; height:7px; border-radius:50%; background:var(--faint); }
+  .chip i.green { background:var(--green); } .chip i.amber { background:var(--amber); } .chip i.red { background:var(--red); } .chip i.blue { background:var(--blue); }
+  .metric { position:relative; display:flex; align-items:flex-end; gap:10px; margin-top:6px; min-height:56px; }
+  .metric .big { font-size:34px; font-weight:700; line-height:1; letter-spacing:-.5px; z-index:1; }
+  .metric .big small { font-size:15px; font-weight:600; margin-left:3px; color:var(--text); }
+  .metric svg.spark { position:absolute; left:0; right:0; bottom:0; width:100%; height:52px; }
+  .caption { color:var(--dim); font-size:13px; margin-top:6px; }
+  .rows { margin-top:10px; border-top:1px solid var(--line); }
+  .kv { display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  .kv b { font-weight:700; }
+  .kv:last-child { border-bottom:0; }
+  .tap { display:block; width:100%; margin-top:12px; border:0; border-radius:4px; padding:17px 10px;
+         background:var(--card-2); color:var(--text); font-size:17px; font-weight:700; letter-spacing:.2px; touch-action:manipulation;
+         transition:background .08s, color .08s, transform .08s; }
+  .tap:active, .tap.hit { background:#fff; color:#000; transform:scale(.99); }
+  .mini { display:flex; gap:8px; margin-top:8px; }
+  .mini button { flex:1; border:1px solid var(--line); background:transparent; border-radius:4px; padding:10px 4px; font-size:13px; color:var(--dim); }
+  .mini button:active { color:var(--text); border-color:#444; }
+  .mini button:disabled { opacity:.35; }
+
+  .foot { margin-top:18px; text-align:center; font:10px var(--mono); color:var(--faint); letter-spacing:.6px; text-transform:uppercase; }
+
+  /* bottom actions */
+  .actions { position:fixed; z-index:10; left:0; right:0; bottom:0; padding:12px 16px calc(14px + env(safe-area-inset-bottom));
+             background:linear-gradient(to top, #000 70%, rgba(0,0,0,0)); }
+  .actions .inner { max-width:488px; margin:0 auto; }
+  #msg { min-height:18px; margin-bottom:8px; font-size:13px; color:var(--dim); text-align:center; }
+  #msg.err { color:var(--red); }
+  .btn { display:block; width:100%; border:0; border-radius:4px; padding:15px; font-size:16px; font-weight:700; }
+  .btn + .btn { margin-top:8px; }
+  .btn.secondary { background:var(--card-2); color:var(--text); }
+  .btn.primary { background:#fff; color:#000; }
+  .btn:disabled { opacity:.35; }
+  .btn:active:not(:disabled) { transform:scale(.99); }
 </style>
 </head>
 <body>
-<header><h1>Huddle</h1><span id="dry" class="badge" hidden>dry run</span></header>
-<div id="auto" class="auto" hidden>
-  <div class="auto-head">
-    <span class="auto-title">Auto sync <span class="meta">(HDMI audio)</span></span>
-    <label class="switch"><input id="auto-on" type="checkbox"><span class="slider"></span></label>
-  </div>
-  <div id="auto-state" class="auto-state"></div>
-  <div class="row" id="auto-actions">
-    <button class="small" id="auto-check">Check now</button>
-    <button class="small" id="auto-confirm" hidden>Apply big gap</button>
+
+<div class="crumb">
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6.2"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/><circle cx="8" cy="1.8" r="1" fill="currentColor" stroke="none"/></svg>
+  <span>Huddle</span><span id="tvcount"></span>
+  <span class="tag" id="mode"></span>
+</div>
+<div class="status"><span id="status-word">Connecting</span><span class="pip" id="status-pip"></span></div>
+<div class="substatus" id="substatus"></div>
+
+<div class="hero" id="hero"><div class="ref"></div><div id="lanes"></div><div class="axis"><span>slowest</span><span id="axis-max"></span></div></div>
+
+<div class="list" id="auto" hidden>
+  <div class="row-item">
+    <svg class="ic" viewBox="0 0 24 24"><path d="M3 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg>
+    <div class="lbl"><b>Auto sync</b><span id="auto-state">HDMI audio</span></div>
+    <button class="link" id="auto-confirm" hidden>Apply gap</button>
+    <button class="link" id="auto-check">Check</button>
+    <label class="switch"><input id="auto-on" type="checkbox"><span class="sl"></span></label>
   </div>
 </div>
-<p class="hint"><b>Manual sync</b> (always available): when a clear moment happens (whistle, score change, replay), tap that TV's button the instant you see it on that TV. Do it for every TV, ideally on 2–3 moments, then press <b>Sync</b>.</p>
+
+<div class="section"><h2>TVs</h2><p id="hint">Tap a TV the moment a shared cue airs on it</p></div>
 <div id="tvs"></div>
-<div class="actions">
-  <button id="reset" class="secondary">Clear taps</button>
-  <button id="sync" class="primary" disabled>Sync</button>
-</div>
-<div id="msg"></div>
+<div class="foot" id="foot"></div>
+
+<div class="actions"><div class="inner">
+  <div id="msg"></div>
+  <button id="sync" class="btn primary" disabled>Sync</button>
+  <button id="reset" class="btn secondary">Clear taps</button>
+</div></div>
 
 <script>
 const $ = s => document.querySelector(s);
-const fmt = s => s == null ? "–" : (s >= 0 ? "" : "−") + Math.abs(s).toFixed(2) + "s";
+const esc = s => CSS.escape(s);
+const HISTORY = 600;                // ~15 min at one point per poll
+const history = {};                 // tv -> [lead | null]
 let last = null;
 
 async function api(path, opts = {}) {
@@ -85,76 +158,184 @@ async function api(path, opts = {}) {
   if (!r.ok) throw Object.assign(new Error(body.detail || r.statusText), { status: r.status });
   return body;
 }
-
 function say(text, err = false) { const m = $("#msg"); m.textContent = text; m.className = err ? "err" : ""; }
+
+// Best current lead for a TV: audio if it has a good reading, else taps.
+function measured(tv) {
+  const autoOn = last && last.auto.available && last.auto.enabled;  // audio readings go stale when auto is off
+  if (autoOn && tv.audio && tv.audio.state === "ok" && tv.audio.lead_s != null) return { lead: tv.audio.lead_s, via: "audio" };
+  if (tv.lead_s != null) return { lead: tv.lead_s, via: "taps" };
+  return { lead: null, via: null };
+}
+function fmtNum(s) { return s == null ? "—" : Math.abs(s) < 0.005 ? "0.00" : s.toFixed(2); }
+
+function overall(st) {
+  const A = st.auto;
+  if (st.syncing) return ["Syncing", "amber", "Pausing the TVs that are ahead…"];
+  if (st.tvs.some(t => t.online === false)) {
+    const off = st.tvs.filter(t => t.online === false).map(t => t.name).join(", ");
+    return ["Check TVs", "red", `Can't reach ${off}`];
+  }
+  if (A.available && A.enabled) {
+    const map = { in_sync: ["In sync", "green"], synced: ["In sync", "green"], settling: ["Settling", "amber"],
+                  waiting: ["Syncing", "amber"], needs_confirm: ["Big gap", "amber"], no_match: ["Listening", "amber"],
+                  starting: ["Listening", "amber"], error: ["Error", "red"] };
+    const [w, c] = map[A.code] || ["Listening", "amber"];
+    return [w, c, A.message];
+  }
+  const leads = st.tvs.map(t => measured(t).lead).filter(x => x != null);
+  if (leads.length && Math.max(...leads) - Math.min(...leads) >= st.deadband_s) return ["Out of sync", "amber", "Press Sync to line them up"];
+  if (leads.length) return ["In sync", "green", "Within " + st.deadband_s + " s of each other"];
+  return ["Ready", "", "Tap each TV on the same moment, then Sync"];
+}
+
+function sparkPath(points, w, h, max) {
+  const n = points.length;
+  if (n < 2) return null;
+  const step = w / (HISTORY - 1), x0 = w - (n - 1) * step;
+  let d = "", started = false;
+  points.forEach((p, i) => {
+    if (p == null) { started = false; return; }
+    const x = x0 + i * step, y = h - 4 - Math.min(p / max, 1) * (h - 12);
+    d += (started ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+    started = true;
+  });
+  return d || null;
+}
+
+function buildCard(tv) {
+  const el = document.createElement("div");
+  const gid = "g" + Math.random().toString(36).slice(2, 8);
+  el.className = "card";
+  el.dataset.name = tv.name;
+  el.innerHTML = `
+    <div class="card-head"><b></b><span class="chip"><i></i><span class="chip-t"></span></span></div>
+    <div class="metric">
+      <svg class="spark" viewBox="0 0 300 52" preserveAspectRatio="none">
+        <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+        <path class="fill" fill="url(#${gid})" stroke="none"/>
+        <path class="line" fill="none" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div class="big num"><span class="v">—</span><small>s</small></div>
+    </div>
+    <div class="caption"></div>
+    <button class="tap">Seen on <span class="n"></span></button>
+    <div class="mini">
+      <button data-act="undo">Undo tap</button>
+      <button data-act="nudge" data-s="0.25">Hold 0.25 s</button>
+      <button data-act="nudge" data-s="1">Hold 1 s</button>
+    </div>
+    <div class="rows">
+      <div class="kv"><b>Audio</b><span class="chip"><i class="a-dot"></i><span class="a-t"></span></span></div>
+      <div class="kv"><b>Box</b><span class="chip"><span class="b-t num"></span></span></div>
+    </div>`;
+  el.querySelector(".card-head b").textContent = tv.name;
+  el.querySelector(".n").textContent = tv.name;
+  const tap = el.querySelector(".tap");
+  tap.addEventListener("pointerdown", () => { tap.classList.add("hit"); setTimeout(() => tap.classList.remove("hit"), 160); act("tap", tv.name); });
+  el.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", () => act(b.dataset.act, tv.name, b.dataset.s)));
+  return el;
+}
+
+function buildLane(tv) {
+  const el = document.createElement("div");
+  el.className = "lane";
+  el.dataset.name = tv.name;
+  el.innerHTML = `<span class="name"></span><div class="track"></div><div class="beam"></div><div class="dot"></div><span class="val num"></span>`;
+  el.querySelector(".name").textContent = tv.name;
+  return el;
+}
 
 function render(st) {
   last = st;
-  $("#dry").hidden = !st.dry_run;
-  const box = $("#tvs");
-  if (box.children.length !== st.tvs.length) {
-    box.innerHTML = "";
-    for (const tv of st.tvs) {
-      const el = document.createElement("div");
-      el.className = "tv";
-      el.dataset.name = tv.name;
-      el.innerHTML = `
-        <div class="tv-head"><span class="dot"></span><span class="tv-name"></span><span class="meta lead"></span></div>
-        <button class="tap">Seen on <span class="n"></span></button>
-        <div class="row">
-          <button class="small" data-act="undo">Undo tap</button>
-          <button class="small" data-act="nudge" data-s="0.25">Pause 0.25s</button>
-          <button class="small" data-act="nudge" data-s="1">Pause 1s</button>
-        </div>
-        <div class="audio none"></div>
-        <div class="meta info" style="margin-top:6px"></div>`;
-      el.querySelector(".tv-name").textContent = tv.name;
-      el.querySelector(".n").textContent = tv.name;
-      el.querySelector(".tap").addEventListener("pointerdown", () => act("tap", tv.name));
-      el.querySelectorAll("[data-act]").forEach(b =>
-        b.addEventListener("click", () => act(b.dataset.act, tv.name, b.dataset.s)));
-      box.appendChild(el);
-    }
-  }
-  for (const tv of st.tvs) {
-    const el = box.querySelector(`[data-name="${CSS.escape(tv.name)}"]`);
-    el.querySelector(".dot").className = "dot" + (tv.online === true ? " on" : tv.online === false ? " off" : "");
-    const lead = el.querySelector(".lead");
-    if (tv.lead_s == null) { lead.textContent = ""; lead.className = "meta lead"; }
-    else if (tv.will_hold_s) { lead.textContent = `ahead ${fmt(tv.lead_s)} → pause`; lead.className = "meta lead hold"; }
-    else if (tv.lead_s === 0) { lead.textContent = "slowest (reference)"; lead.className = "meta lead ref"; }
-    else { lead.textContent = `ahead ${fmt(tv.lead_s)} (ok)`; lead.className = "meta lead ref"; }
-    const spread = st.spread_s[tv.name];
-    el.querySelector(".info").textContent =
-      `${tv.driver}${tv.host ? " · " + tv.host : ""} · taps ${tv.taps}` +
-      (tv.latency_ms != null ? ` · ${tv.latency_ms} ms` : "") +
-      (spread != null ? ` · ±${spread.toFixed(2)}s` : "") + (tv.busy ? " · paused…" : "");
-    const au = el.querySelector(".audio");
-    if (!st.auto.available || !st.auto.listeners.includes(tv.name)) {
-      au.textContent = st.auto.available ? "No audio listener: tap to sync this TV" : ""; au.className = "audio none";
-    } else if (!tv.audio) { au.textContent = "Audio: waiting for first check"; au.className = "audio none"; }
-    else {
-      const a = tv.audio;
-      const labels = { ok: `Audio OK${a.lead_s != null ? (a.lead_s > 0.005 ? `, ahead ${fmt(a.lead_s)}` : ", slowest") : ""}`,
-        offline: "Audio listener offline: tap to sync this TV", buffering: "Audio listener still filling up",
-        silent: "No audio (paused, muted or cable out)", unsure: "Audio doesn't match the others (different ad?)" };
-      au.textContent = labels[a.state] || a.state; au.title = a.detail || "";
-      au.className = "audio " + (a.state === "ok" ? "ok" : a.state === "offline" ? "bad" : "warn");
-    }
-    // the server refuses nudges during a sync or while this TV is already paused
-    el.querySelectorAll('[data-act="nudge"]').forEach(b => b.disabled = st.syncing || tv.busy);
-  }
   const A = st.auto;
+
+  // header
+  $("#tvcount").textContent = `· ${st.tvs.length} TVs`;
+  $("#mode").textContent = A.simulated ? "simulated" : st.dry_run ? "dry run" : "";
+  const [word, color, sub] = overall(st);
+  $("#status-word").textContent = word;
+  $("#status-pip").className = "pip " + color;
+  $("#substatus").textContent = sub && sub.toLowerCase() !== word.toLowerCase() ? sub : (A.available && A.enabled ? "Auto sync is watching the audio" : "");
+
+  // history for sparklines
+  for (const tv of st.tvs) {
+    const h = history[tv.name] ||= [];
+    h.push(measured(tv).lead);
+    if (h.length > HISTORY) h.shift();
+  }
+
+  // hero lanes
+  const lanes = $("#lanes");
+  if (lanes.children.length !== st.tvs.length) { lanes.innerHTML = ""; st.tvs.forEach(t => lanes.appendChild(buildLane(t))); }
+  const known = st.tvs.map(t => measured(t).lead).filter(x => x != null);
+  const scale = Math.max(1, Math.ceil(Math.max(0, ...known)));
+  $("#axis-max").textContent = `+${scale} s`;
+  for (const tv of st.tvs) {
+    const el = lanes.querySelector(`[data-name="${esc(tv.name)}"]`);
+    const { lead } = measured(tv);
+    const frac = lead == null ? 0 : Math.min(lead / scale, 1);
+    el.querySelector(".dot").style.left = `calc(22% + ${frac} * 78% * 0.94)`;
+    el.querySelector(".dot").classList.toggle("unknown", lead == null);
+    el.querySelector(".beam").style.width = `calc(${frac} * 78% * 0.94)`;
+    el.querySelector(".val").textContent = lead == null ? "?" : lead < 0.005 ? "" : `+${fmtNum(lead)} s`;
+  }
+
+  // auto row
   $("#auto").hidden = !A.available;
   if (A.available) {
     $("#auto-on").checked = A.enabled;
-    const cls = { in_sync: "good", synced: "good", needs_confirm: "warn", no_match: "warn", settling: "", waiting: "", error: "bad" };
-    $("#auto-state").textContent = (A.simulated ? "[simulated] " : "") + A.message;
-    $("#auto-state").className = "auto-state " + (cls[A.code] || "");
+    $("#auto-state").textContent = A.enabled ? A.message : "Off · tap-sync only";
     $("#auto-confirm").hidden = A.code !== "needs_confirm";
   }
+  $("#hint").textContent = A.available && A.enabled ? "Taps still work for any TV" : "Tap a TV the moment a shared cue airs on it";
+
+  // cards
+  const box = $("#tvs");
+  if (box.children.length !== st.tvs.length) { box.innerHTML = ""; st.tvs.forEach(t => box.appendChild(buildCard(t))); }
+  for (const tv of st.tvs) {
+    const el = box.querySelector(`[data-name="${esc(tv.name)}"]`);
+    const { lead, via } = measured(tv);
+
+    const chipDot = el.querySelector(".card-head .chip i"), chipT = el.querySelector(".chip-t");
+    if (tv.busy) { chipDot.className = "amber"; chipT.textContent = "Holding"; }
+    else if (lead == null) { chipDot.className = ""; chipT.textContent = "Not measured"; }
+    else if (tv.will_hold_s || (via === "audio" && lead >= st.deadband_s)) { chipDot.className = "amber"; chipT.textContent = "Ahead"; }
+    else if (lead < 0.005) { chipDot.className = "green"; chipT.textContent = "Slowest"; }
+    else { chipDot.className = "green"; chipT.textContent = "In sync"; }
+
+    el.querySelector(".v").textContent = fmtNum(lead);
+    el.querySelector(".caption").textContent =
+      lead == null ? "no measurement yet"
+      : `ahead of the slowest TV · ${via === "audio" ? "from audio" : `from ${tv.taps} tap${tv.taps === 1 ? "" : "s"}`}` +
+        (st.spread_s[tv.name] != null && via === "taps" ? ` · ±${st.spread_s[tv.name].toFixed(2)} s` : "");
+
+    const h = history[tv.name], max = Math.max(1, ...h.filter(x => x != null));
+    const d = sparkPath(h, 300, 52, max);
+    el.querySelector(".line").setAttribute("d", d || "");
+    el.querySelector(".fill").setAttribute("d", d ? d.replace(/^M([\d.]+) /, "M$1 52 L$1 ") + " L300 52 Z" : "");
+
+    const aDot = el.querySelector(".a-dot"), aT = el.querySelector(".a-t");
+    if (!A.available || !A.listeners.includes(tv.name)) { aDot.className = "a-dot"; aT.textContent = A.available ? "No listener · use taps" : "Not set up"; }
+    else if (!A.enabled) { aDot.className = "a-dot"; aT.textContent = "Auto sync off"; }
+    else if (!tv.audio) { aDot.className = "a-dot"; aT.textContent = "Waiting"; }
+    else {
+      const s = tv.audio.state;
+      aDot.className = "a-dot " + (s === "ok" ? "green" : s === "offline" ? "red" : "amber");
+      aT.textContent = { ok: "Listening", offline: "Offline · use taps", buffering: "Filling buffer", silent: "No sound", unsure: "Doesn't match" }[s] || s;
+      aT.parentElement.title = tv.audio.detail || "";
+    }
+    el.querySelector(".b-t").textContent =
+      `${tv.driver}${tv.online === false ? " · offline" : tv.latency_ms != null ? ` · ${tv.latency_ms} ms` : ""}`;
+
+    // the server refuses nudges during a sync or while this TV is already paused
+    el.querySelectorAll('[data-act="nudge"]').forEach(b => b.disabled = st.syncing || tv.busy);
+  }
+
+  $("#foot").textContent = `deadband ${st.deadband_s} s · max hold ${st.max_hold_s} s` + (A.available ? ` · audio every ${A.interval_s} s` : "");
   $("#sync").disabled = st.rounds === 0 || st.syncing;
-  $("#sync").textContent = st.syncing ? "Syncing…" : st.rounds ? `Sync (${st.rounds} cue${st.rounds > 1 ? "s" : ""})` : "Sync";
+  $("#sync").textContent = st.syncing ? "Syncing…" : st.rounds ? `Sync from ${st.rounds} cue${st.rounds > 1 ? "s" : ""}` : "Sync";
 }
 
 async function act(kind, tv, s) {
@@ -162,7 +343,7 @@ async function act(kind, tv, s) {
   try {
     if (kind === "tap") { navigator.vibrate?.(30); render(await api(`/api/tap/${enc}`)); }
     if (kind === "undo") render(await api(`/api/undo/${enc}`));
-    if (kind === "nudge") { say(`Pausing ${tv} for ${s}s…`); render(await api(`/api/nudge/${enc}?s=${s}`)); say(`Nudged ${tv} back ${s}s.`); }
+    if (kind === "nudge") { say(`Holding ${tv} for ${s} s…`); render(await api(`/api/nudge/${enc}?s=${s}`)); say(`Held ${tv} back ${s} s.`); }
   } catch (e) { say(e.message, true); }
 }
 
@@ -176,9 +357,7 @@ $("#auto-check").onclick = async () => {
 $("#auto-confirm").onclick = async () => {
   try { render(await api("/api/auto/check?confirm=true")); say(last.auto.message); } catch (e) { say(e.message, true); }
 };
-
 $("#reset").onclick = async () => { render(await api("/api/reset")); say("Taps cleared."); };
-
 $("#sync").onclick = async () => {
   const run = async confirm => render(await api("/api/sync" + (confirm ? "?confirm=true" : "")));
   say("Syncing…");
@@ -189,13 +368,13 @@ $("#sync").onclick = async () => {
     } else return say(e.message, true);
   }
   const r = last.last_result || {};
-  const parts = Object.entries(r.holds || {}).map(([n, s]) => `${n} paused ${s.toFixed(2)}s`);
+  const parts = Object.entries(r.holds || {}).map(([n, s]) => `${n} held ${s.toFixed(2)} s`);
   const errs = Object.entries(r.errors || {}).map(([n, e]) => `${n} failed: ${e}`);
   say((parts.length ? parts.join(", ") : "Already in sync, nothing paused.") + (errs.length ? " — " + errs.join(", ") : ""), errs.length > 0);
 };
 
 async function poll() {
-  try { render(await api("/api/status", { method: "GET" })); } catch {}
+  try { render(await api("/api/status", { method: "GET" })); } catch { $("#status-word").textContent = "Offline"; $("#status-pip").className = "pip red"; }
   setTimeout(poll, 1500);
 }
 poll();
