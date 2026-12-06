@@ -65,6 +65,10 @@
   .list { border-top:1px solid var(--line); }
   .row-item { display:flex; align-items:center; gap:14px; padding:15px 2px; border-bottom:1px solid var(--line); }
   .row-item svg.ic { width:20px; height:20px; flex:none; stroke:var(--purple); fill:none; stroke-width:1.4; }
+  .row-item svg.ic.plain { stroke:var(--text); }
+  .kv .chip.wide { min-width:0; max-width:72%; }
+  .kv .chip.wide span { overflow:hidden; text-overflow:ellipsis; }
+  .lane.odd .name { color:var(--red); }
   .row-item .lbl { flex:1; min-width:0; }
   .row-item .lbl b { display:block; font-size:16px; font-weight:550; }
   .row-item .lbl span { display:block; color:var(--dim); font-size:13px; margin-top:1px; }
@@ -134,8 +138,13 @@
 
 <div class="hero" id="hero"><div class="ref"></div><div id="lanes"></div><div class="axis"><span>slowest</span><span id="axis-max"></span></div></div>
 
-<div class="list" id="auto" hidden>
-  <div class="row-item">
+<div class="list">
+  <div class="row-item" id="content-row">
+    <svg class="ic plain" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 17v3"/></svg>
+    <div class="lbl"><b>Now playing</b><span id="content-msg">Checking what each TV is on…</span></div>
+    <span class="chip"><i id="content-dot"></i><span id="content-tag"></span></span>
+  </div>
+  <div class="row-item" id="auto" hidden>
     <svg class="ic" viewBox="0 0 24 24"><path d="M3 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0"/></svg>
     <div class="lbl"><b>Auto sync</b><span id="auto-state">HDMI audio</span></div>
     <button class="link" id="auto-confirm" hidden>Apply gap</button>
@@ -185,6 +194,7 @@ function overall(st) {
     const off = st.tvs.filter(t => t.online === false).map(t => t.name).join(", ");
     return ["Check TVs", "red", `Can't reach ${off}`];
   }
+  if (st.content.state === "different") return ["Wrong game", "red", st.content.message];
   if (A.available && A.enabled) {
     const map = { in_sync: ["In sync", "green"], synced: ["In sync", "green"], settling: ["Settling", "amber"],
                   waiting: ["Syncing", "amber"], needs_confirm: ["Big gap", "amber"], no_match: ["Listening", "amber"],
@@ -239,6 +249,7 @@ function buildCard(tv) {
     </div>
     <div class="rows">
       <div class="kv"><b>Audio</b><span class="chip"><i class="a-dot"></i><span class="a-t"></span></span></div>
+      <div class="kv"><b>Playing</b><span class="chip wide"><i class="p-dot"></i><span class="p-t"></span></span></div>
       <div class="kv"><b>Box</b><span class="chip"><span class="b-t num"></span></span></div>
     </div>`;
   el.querySelector(".card-head b").textContent = tv.name;
@@ -294,6 +305,14 @@ function render(st) {
   }
 
   // auto row
+  const C = st.content, odd = new Set(C.odd || []);
+  const cTag = { same: ["green", A.available && A.enabled && C.basis === "audio" ? "Matched" : "Same"],
+                 different: ["red", "Different"], check: ["amber", "Check"], unknown: ["", "Unconfirmed"] }[C.state] || ["", ""];
+  $("#content-dot").className = cTag[0];
+  $("#content-tag").textContent = cTag[1];
+  $("#content-msg").textContent = C.message;
+  for (const tv of st.tvs) lanes.querySelector(`[data-name="${esc(tv.name)}"]`).classList.toggle("odd", odd.has(tv.name));
+
   $("#auto").hidden = !A.available;
   if (A.available) {
     $("#auto-on").checked = A.enabled;
@@ -311,6 +330,8 @@ function render(st) {
 
     const chipDot = el.querySelector(".card-head .chip i"), chipT = el.querySelector(".chip-t");
     if (tv.busy) { chipDot.className = "amber"; chipT.textContent = "Holding"; }
+    else if (odd.has(tv.name)) { chipDot.className = "red"; chipT.textContent = "Different"; }
+    else if (C.not_playing && C.not_playing[tv.name]) { chipDot.className = "amber"; chipT.textContent = C.not_playing[tv.name] === "paused" ? "Paused" : "Not playing"; }
     else if (lead == null) { chipDot.className = ""; chipT.textContent = "Not measured"; }
     else if (tv.will_hold_s || (via === "audio" && lead >= st.deadband_s)) { chipDot.className = "amber"; chipT.textContent = "Ahead"; }
     else if (lead < 0.005) { chipDot.className = "green"; chipT.textContent = "Slowest"; }
@@ -336,6 +357,14 @@ function render(st) {
       aDot.className = "a-dot " + (s === "ok" ? "green" : s === "offline" ? "red" : "amber");
       aT.textContent = { ok: "Listening", offline: "Offline · use taps", buffering: "Filling buffer", silent: "No sound", unsure: "Doesn't match" }[s] || s;
       aT.parentElement.title = tv.audio.detail || "";
+    }
+    const P = tv.playing, pDot = el.querySelector(".p-dot"), pT = el.querySelector(".p-t");
+    if (!P) { pDot.className = "p-dot"; pT.textContent = tv.online === false ? "Box offline" : "Unknown"; }
+    else {
+      const stateWord = { playing: "▶", paused: "❚❚", buffering: "…", idle: "Idle", unknown: "" }[P.state] ?? "";
+      pDot.className = "p-dot " + (odd.has(tv.name) ? "red" : P.state === "playing" ? "green" : P.state === "unknown" ? "" : "amber");
+      pT.textContent = [P.app, P.title, stateWord].filter(Boolean).join(" · ") || "Unknown";
+      pT.parentElement.title = pT.textContent;
     }
     el.querySelector(".b-t").textContent =
       `${tv.driver}${tv.online === false ? " · offline" : tv.latency_ms != null ? ` · ${tv.latency_ms} ms` : ""}`;

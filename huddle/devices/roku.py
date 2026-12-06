@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 import xml.etree.ElementTree as ET
 
 import httpx
 
-from .base import Device
+from .base import Device, NowPlaying
 
 log = logging.getLogger(__name__)
 
@@ -74,6 +75,25 @@ class RokuDevice(Device):
         self._unsure = True
         await self._key("Play")
         self._paused_by_us = self._unsure = False
+
+    _STATES = {"play": "playing", "pause": "paused", "buffer": "buffering", "startup": "buffering",
+               "open": "buffering", "close": "idle", "stop": "idle", "none": "idle"}
+
+    async def _now_playing(self) -> NowPlaying:
+        """ECP reports the app and player state, but not the programme title."""
+        app_r = await self._client.get("/query/active-app")
+        app_r.raise_for_status()
+        app_el = ET.fromstring(app_r.text).find("app")
+        app = (app_el.text or "").strip() if app_el is not None else None
+        if not app or app == "Roku":  # home screen / screensaver
+            return NowPlaying(state="idle", app=None)
+        pl = await self._client.get("/query/media-player")
+        pl.raise_for_status()
+        root = ET.fromstring(pl.text)
+        pos = root.findtext("position") or ""
+        m = re.match(r"\s*(\d+)\s*ms", pos)
+        return NowPlaying(state=self._STATES.get(root.get("state", ""), "unknown"), app=app,
+                          position_s=int(m.group(1)) / 1000 if m else None)
 
     async def _ping(self) -> None:
         r = await self._client.get("/query/device-info")

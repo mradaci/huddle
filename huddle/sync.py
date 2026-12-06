@@ -114,10 +114,29 @@ class SyncEngine:
         if tv in self.busy or lock.locked():
             return None
         async with lock:
-            return await self.devices[tv].ping()
+            dev = self.devices[tv]
+            ok = await dev.ping()
+            if ok:
+                await dev.refresh_now_playing()
+            return ok
 
     async def ping_all(self) -> None:
         await asyncio.gather(*(self.ping(tv) for tv in self.devices))
+
+    async def refresh_now_playing(self, timeout_s: float = 2.0) -> None:
+        """Ask every idle box what it's playing, without waiting long on slow ones."""
+        async def one(tv: str) -> None:
+            lock = self._io[tv]
+            if tv in self.busy or lock.locked():
+                return
+            async with lock:
+                await self.devices[tv].refresh_now_playing()
+
+        tasks = [asyncio.create_task(one(tv)) for tv in self.devices]
+        _, pending = await asyncio.wait(tasks, timeout=timeout_s)
+        for t in pending:
+            t.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
     async def shutdown(self) -> None:
         """Cut every running hold short (each one resumes its box) and wait."""

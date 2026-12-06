@@ -15,6 +15,7 @@ import asyncio
 import logging
 import time
 
+from . import content
 from .devices import Device, make_device
 from .offsets import ManualTapSource, OffsetSource
 from .sync import Busy, HoldTooLong, SyncEngine
@@ -194,10 +195,37 @@ class Controller:
         leads = source.leads()
         if not leads:
             raise NotReady("tap every TV on at least one cue first")
-        result = await self.engine.align(leads, confirm=confirm)
+        # Don't touch a TV that's paused or not playing anything: pausing it
+        # would be meaningless (or, on Roku, start it playing).
+        if not (self.engine.aligning or self.engine.busy):
+            await self.engine.refresh_now_playing()
+        not_playing = self.not_playing()
+        usable = {tv: lead for tv, lead in leads.items() if tv not in not_playing}
+        result = await self.engine.align(usable, confirm=confirm)
+        result.skipped.update({tv: f"skipped: {why}" for tv, why in not_playing.items() if tv in leads})
         self.last_result = {"holds": result.holds, "skipped": result.skipped, "errors": result.errors}
         source.reset()  # offsets are stale once the boxes have moved
         return self.last_result
+
+    def not_playing(self) -> dict[str, str]:
+        """TVs whose box says it's paused or idle (excluding ones Huddle is holding)."""
+        out = {}
+        for tv, d in self.devices.items():
+            np_ = d.now_playing
+            if tv in self.engine.busy or np_ is None:
+                continue
+            if np_.state == "paused":
+                out[tv] = "paused"
+            elif np_.state == "idle":
+                out[tv] = "not playing anything"
+        return out
+
+    def content_status(self) -> dict:
+        audio = {}
+        if self.audio is not None and self.auto_enabled:
+            audio = {tv: r["state"] for tv, r in self.audio_readings.items()}
+        return content.check({tv: d.describe()["playing"] for tv, d in self.devices.items()},
+                             audio=audio, holding=set(self.engine.busy))
 
     async def nudge(self, tv: str, seconds: float) -> float:
         self.require(tv)
@@ -229,6 +257,7 @@ class Controller:
             "max_hold_s": self.engine.max_hold_s,
             "syncing": self.engine.aligning,
             "last_result": self.last_result,
+            "content": self.content_status(),
             "auto": {
                 "available": self.audio is not None,
                 "enabled": self.auto_enabled,

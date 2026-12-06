@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from .base import Device
+from .base import Device, NowPlaying
 
 log = logging.getLogger(__name__)
 
@@ -64,6 +64,22 @@ class AppleTVDevice(Device):
 
     async def _ping(self) -> None:
         await self._connect()
+
+    async def _now_playing(self) -> NowPlaying:
+        from pyatv.const import DeviceState
+
+        atv = await self._connect()
+        p = await atv.metadata.playing()
+        state = {DeviceState.Playing: "playing", DeviceState.Paused: "paused", DeviceState.Loading: "buffering",
+                 DeviceState.Seeking: "buffering", DeviceState.Idle: "idle", DeviceState.Stopped: "idle"}
+        try:
+            app = atv.metadata.app
+            app_name = app.name if app else None
+        except Exception:  # not supported on every tvOS/protocol combination
+            app_name = None
+        title = p.title or p.series_name or None
+        return NowPlaying(state=state.get(p.device_state, "unknown"), app=app_name, title=title,
+                          position_s=float(p.position) if p.position is not None else None)
 
     async def close(self) -> None:
         atv, self._atv = self._atv, None

@@ -37,6 +37,16 @@ Try it with no TVs:
 2. Press **Sync**. TVs that are ahead pause briefly and resume, and all TVs now match the slowest one.
 3. Use the **Pause 0.25s / 1s** buttons to fine-tune. Re-sync after ad breaks. (Nudges are disabled while a sync is running or while that TV is already paused.)
 
+## Now playing check
+Each TV card shows what its box reports it's playing, e.g. `YouTube TV · Chiefs at Bills · ▶`. The **Now playing** row at the top says whether every TV is on the same broadcast:
+
+- **Matched / Same:** the audio matches (auto sync on), or the titles agree.
+- **Different:** a TV's audio doesn't match the others, or its title clearly differs. The headline switches to "Wrong game" and that TV is marked red.
+- **Check:** a TV is paused or not playing anything. Syncs skip it rather than sending it a pause.
+- **Unconfirmed:** the boxes didn't report enough to tell.
+
+What each box reports: **Apple TV** gives the app, usually the title, and the play state. **Roku** gives the app and play state, but not the title. **Fire TV / Google TV** give the app and play state, and the title in some apps. When the audio matches confidently, that overrides different titles, because apps label the same game differently.
+
 ## Auto sync setup (Phase 2, optional)
 For each TV you want auto-synced:
 
@@ -64,7 +74,8 @@ How it behaves:
 - `huddle/sync.py` — `SyncEngine` pauses every leading TV in parallel. Play is timed from when pause was *sent*, so network delay cancels out. It skips leads under 0.25 s and asks for confirmation on holds over 60 s. It also serializes access to each box: a sync and a nudge never overlap, two holds never hit one box, and a background ping never runs during a hold. Once a pause has been sent, play is always attempted, with retries, even if the hold errors or the server shuts down. If play still fails, the result says that TV may still be paused.
 - `huddle/controller.py` — `Controller` ties devices, the tap source, the optional audio source, the engine and the background ping and auto-sync loops together and owns startup/shutdown. On shutdown it resumes any box mid-hold before closing connections.
 - `huddle/server.py` — thin FastAPI layer over `Controller` for the phone UI.
-- `huddle/devices/` — one driver per box type, all sharing the `pause()` / `play()` / `ping()` interface. Roku only has a play/pause *toggle*, so its driver reads the player state first and won't toggle a box it didn't pause, or re-toggle after an uncertain command.
+- `huddle/devices/` — one driver per box type, all sharing the `pause()` / `play()` / `ping()` interface, plus an optional `_now_playing()` (app, title, state).
+- `huddle/content.py` — the same-content check (audio first, then loose title matching). Roku only has a play/pause *toggle*, so its driver reads the player state first and won't toggle a box it didn't pause, or re-toggle after an uncertain command.
 
 - `huddle/audio/` — Phase 2:
   - `listener.py` + `ring.py`: the `huddle listen` service. It keeps a timestamped 60 s ring buffer at 8 kHz mono.
