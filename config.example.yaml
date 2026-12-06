@@ -5,10 +5,18 @@ server:
 sync:
   deadband_s: 0.25      # ignore leads smaller than this
   max_hold_s: 60        # holds longer than this need confirm=true
+auto:                   # Phase 2 (optional): only used by TVs that have a `listener`
+  enabled: false        # start with auto sync on (it can also be toggled from the phone)
+  interval_s: 30        # how often to measure
+  clip_s: 30            # seconds of audio compared each time
+  max_lag_s: 15         # biggest gap it searches for (must be < clip_s)
+  min_confidence: 12    # below this the audio "doesn't match" and that TV is skipped
 tvs:
   - name: Living Room
     driver: roku          # roku | appletv | androidtv | fake
     host: 192.168.1.50
+    listener: http://192.168.1.60:8770   # Phase 2: `huddle listen` on the Pi next to this TV
+    # audio_offset_ms: 0  # fine calibration if this TV's picture shows things later/earlier
   - name: Bedroom
     driver: appletv
     host: 192.168.1.51

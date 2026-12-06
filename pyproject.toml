@@ -15,7 +15,8 @@ dependencies = [
 appletv = ["pyatv>=0.14"]
 androidtv = ["adb-shell[async]>=0.4"]
 discovery = ["zeroconf>=0.130", "pyatv>=0.14"]
-all = ["pyatv>=0.14", "adb-shell[async]>=0.4", "zeroconf>=0.130"]
+auto = ["numpy>=1.26", "sounddevice>=0.4"]
+all = ["pyatv>=0.14", "adb-shell[async]>=0.4", "zeroconf>=0.130", "numpy>=1.26", "sounddevice>=0.4"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23"]
 
 [project.scripts]

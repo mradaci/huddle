@@ -36,13 +36,37 @@
              background:var(--accent); color:#06281a; }
   .primary:disabled { opacity:.4; }
   .secondary { flex:1; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--text); font-size:15px; }
+  .auto { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:14px; }
+  .auto-head { display:flex; align-items:center; gap:10px; }
+  .auto-title { flex:1; font-weight:600; }
+  .auto-state { margin-top:6px; font-size:14px; color:var(--dim); }
+  .auto-state.good { color:var(--accent); } .auto-state.warn { color:var(--warn); } .auto-state.bad { color:var(--bad); }
+  .switch { position:relative; width:52px; height:30px; flex:none; }
+  .switch input { opacity:0; width:0; height:0; }
+  .slider { position:absolute; inset:0; background:#3a4452; border-radius:99px; transition:.15s; }
+  .slider::before { content:""; position:absolute; width:24px; height:24px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.15s; }
+  .switch input:checked + .slider { background:var(--accent); }
+  .switch input:checked + .slider::before { transform:translateX(22px); }
+  .audio { margin-top:4px; font-size:13px; }
+  .audio.ok { color:var(--accent); } .audio.warn { color:var(--warn); } .audio.bad { color:var(--bad); } .audio.none { color:var(--dim); }
   #msg { min-height:20px; margin-top:12px; font-size:14px; color:var(--dim); }
   #msg.err { color:var(--bad); }
 </style>
 </head>
 <body>
 <header><h1>Huddle</h1><span id="dry" class="badge" hidden>dry run</span></header>
-<p class="hint">When a clear moment happens (whistle, score change, replay), tap that TV's button the instant you see it on that TV. Do it for every TV, ideally on 2–3 moments, then press <b>Sync</b>.</p>
+<div id="auto" class="auto" hidden>
+  <div class="auto-head">
+    <span class="auto-title">Auto sync <span class="meta">(HDMI audio)</span></span>
+    <label class="switch"><input id="auto-on" type="checkbox"><span class="slider"></span></label>
+  </div>
+  <div id="auto-state" class="auto-state"></div>
+  <div class="row" id="auto-actions">
+    <button class="small" id="auto-check">Check now</button>
+    <button class="small" id="auto-confirm" hidden>Apply big gap</button>
+  </div>
+</div>
+<p class="hint"><b>Manual sync</b> (always available): when a clear moment happens (whistle, score change, replay), tap that TV's button the instant you see it on that TV. Do it for every TV, ideally on 2–3 moments, then press <b>Sync</b>.</p>
 <div id="tvs"></div>
 <div class="actions">
   <button id="reset" class="secondary">Clear taps</button>
@@ -82,6 +106,7 @@ function render(st) {
           <button class="small" data-act="nudge" data-s="0.25">Pause 0.25s</button>
           <button class="small" data-act="nudge" data-s="1">Pause 1s</button>
         </div>
+        <div class="audio none"></div>
         <div class="meta info" style="margin-top:6px"></div>`;
       el.querySelector(".tv-name").textContent = tv.name;
       el.querySelector(".n").textContent = tv.name;
@@ -104,8 +129,29 @@ function render(st) {
       `${tv.driver}${tv.host ? " · " + tv.host : ""} · taps ${tv.taps}` +
       (tv.latency_ms != null ? ` · ${tv.latency_ms} ms` : "") +
       (spread != null ? ` · ±${spread.toFixed(2)}s` : "") + (tv.busy ? " · paused…" : "");
+    const au = el.querySelector(".audio");
+    if (!st.auto.available || !st.auto.listeners.includes(tv.name)) {
+      au.textContent = st.auto.available ? "No audio listener: tap to sync this TV" : ""; au.className = "audio none";
+    } else if (!tv.audio) { au.textContent = "Audio: waiting for first check"; au.className = "audio none"; }
+    else {
+      const a = tv.audio;
+      const labels = { ok: `Audio OK${a.lead_s != null ? (a.lead_s > 0.005 ? `, ahead ${fmt(a.lead_s)}` : ", slowest") : ""}`,
+        offline: "Audio listener offline: tap to sync this TV", buffering: "Audio listener still filling up",
+        silent: "No audio (paused, muted or cable out)", unsure: "Audio doesn't match the others (different ad?)" };
+      au.textContent = labels[a.state] || a.state; au.title = a.detail || "";
+      au.className = "audio " + (a.state === "ok" ? "ok" : a.state === "offline" ? "bad" : "warn");
+    }
     // the server refuses nudges during a sync or while this TV is already paused
     el.querySelectorAll('[data-act="nudge"]').forEach(b => b.disabled = st.syncing || tv.busy);
+  }
+  const A = st.auto;
+  $("#auto").hidden = !A.available;
+  if (A.available) {
+    $("#auto-on").checked = A.enabled;
+    const cls = { in_sync: "good", synced: "good", needs_confirm: "warn", no_match: "warn", settling: "", waiting: "", error: "bad" };
+    $("#auto-state").textContent = (A.simulated ? "[simulated] " : "") + A.message;
+    $("#auto-state").className = "auto-state " + (cls[A.code] || "");
+    $("#auto-confirm").hidden = A.code !== "needs_confirm";
   }
   $("#sync").disabled = st.rounds === 0 || st.syncing;
   $("#sync").textContent = st.syncing ? "Syncing…" : st.rounds ? `Sync (${st.rounds} cue${st.rounds > 1 ? "s" : ""})` : "Sync";
@@ -119,6 +165,17 @@ async function act(kind, tv, s) {
     if (kind === "nudge") { say(`Pausing ${tv} for ${s}s…`); render(await api(`/api/nudge/${enc}?s=${s}`)); say(`Nudged ${tv} back ${s}s.`); }
   } catch (e) { say(e.message, true); }
 }
+
+$("#auto-on").onchange = async e => {
+  try { render(await api(`/api/auto?on=${e.target.checked}`)); } catch (err) { say(err.message, true); }
+};
+$("#auto-check").onclick = async () => {
+  say("Listening…");
+  try { render(await api("/api/auto/check")); say(last.auto.message); } catch (e) { say(e.message, true); }
+};
+$("#auto-confirm").onclick = async () => {
+  try { render(await api("/api/auto/check?confirm=true")); say(last.auto.message); } catch (e) { say(e.message, true); }
+};
 
 $("#reset").onclick = async () => { render(await api("/api/reset")); say("Taps cleared."); };
 

@@ -4,6 +4,17 @@ Keeps several TVs watching the same live game in sync. Each streaming box buffer
 
 Supported boxes: **Roku** (ECP), **Apple TV** (pyatv), **Fire TV / Google TV** (ADB over Wi-Fi).
 
+There are two ways to measure how far apart the TVs are, and they work side by side:
+
+| | Manual sync (Phase 1) | Auto sync (Phase 2) |
+|---|---|---|
+| Hardware | none, just your phone | per TV: HDMI audio extractor + USB audio input + small computer (e.g. Raspberry Pi) |
+| How | tap "Seen on <TV>" on a shared moment, press Sync | listens to each box's audio and compares it every ~30 s |
+| Accuracy | ±0.25–0.5 s | ±10–50 ms |
+| Keeps up with drift | only when you re-tap | automatically, including after ad breaks and rebuffers |
+
+**Manual sync always works.** Auto sync covers only the TVs that have a listener, and only while it can hear them. If a listener is unplugged or offline, a TV is paused or muted, or the TVs are showing different ads, that TV is simply skipped and the phone shows why. You can always fall back to tapping, for one TV or for all of them, without changing any settings.
+
 ## Setup
 ```sh
 uv venv && uv pip install -e '.[all]'
@@ -17,22 +28,50 @@ Per-box prerequisites:
 - **Fire TV / Google TV:** enable Developer options → *ADB debugging*. On the first connection, accept the prompt on the TV and tick "Always allow".
 - **Apple TV:** pair once with the command above.
 
-Try the UI with no TVs: `huddle serve --dry-run`.
+Try it with no TVs:
+- `huddle serve --dry-run` uses fake TVs for manual sync.
+- `huddle serve --simulate` uses fake TVs that start out of sync and rebuffer now and then, with simulated audio, so you can watch auto sync work.
 
 ## Using it
 1. When a clear moment happens (whistle, score change, replay start), tap **"Seen on <TV>"** the instant you see it on that TV. Do this for every TV. Two or three moments give a better average, and the ± figure shows how consistent your taps were.
 2. Press **Sync**. TVs that are ahead pause briefly and resume, and all TVs now match the slowest one.
 3. Use the **Pause 0.25s / 1s** buttons to fine-tune. Re-sync after ad breaks. (Nudges are disabled while a sync is running or while that TV is already paused.)
 
+## Auto sync setup (Phase 2, optional)
+For each TV you want auto-synced:
+
+1. **Audio tap:** streaming box → **HDMI audio extractor** → TV. The extractor's analog or optical output goes into a **USB audio input** on a small computer next to the TV. A Raspberry Pi works; so does the Huddle server itself if the TV is close by.
+   - Don't use an HDMI *video* capture card. Streaming apps copy-protect the video (HDCP), so those usually record a black screen. Only the audio is needed.
+2. **Listener:** on that computer, install Huddle with `uv pip install -e '.[auto]'`, then:
+   ```sh
+   huddle audio-devices                  # find the USB input's name or number
+   huddle listen --device 2              # serves the last 60 s of audio on port 8770
+   ```
+3. **Server config:** add `listener: http://<that-computer-ip>:8770` to the TV in `config.yaml`, then restart `huddle serve`. An **Auto sync** card appears on the phone page.
+
+The listener's clock doesn't need to be set accurately: the server measures each listener's clock offset over the network every time it takes a measurement.
+
+How it behaves:
+- Every `auto.interval_s` it pulls the same 30 s window from every listener and cross-correlates the audio (GCC-PHAT), giving each TV's delay to within a few milliseconds.
+- If a TV is ahead by more than the deadband, it pauses that TV for exactly the gap, just like a manual sync.
+- After any pause it waits until the 30 s window is clear of it before measuring again.
+- Gaps over `max_hold_s` need you to press **Apply big gap**.
+- Manual taps, nudges and auto sync never run at the same time.
+- If the TVs' pictures differ slightly even when their audio matches (e.g. one TV has extra picture processing), set `audio_offset_ms` for that TV.
+
 ## How it works
 - `huddle/offsets.py` — the `OffsetSource` protocol (`leads()`, `spread()`, `reset()`) and `ManualTapSource`, which turns taps into a lead for each TV, averaged over cue rounds. A nudge shifts that TV's recorded taps, so taps you've already made stay valid.
 - `huddle/sync.py` — `SyncEngine` pauses every leading TV in parallel. Play is timed from when pause was *sent*, so network delay cancels out. It skips leads under 0.25 s and asks for confirmation on holds over 60 s. It also serializes access to each box: a sync and a nudge never overlap, two holds never hit one box, and a background ping never runs during a hold. Once a pause has been sent, play is always attempted, with retries, even if the hold errors or the server shuts down. If play still fails, the result says that TV may still be paused.
-- `huddle/controller.py` — `Controller` ties devices, the tap source, the engine and the background ping loop together and owns startup/shutdown. On shutdown it resumes any box mid-hold before closing connections.
+- `huddle/controller.py` — `Controller` ties devices, the tap source, the optional audio source, the engine and the background ping and auto-sync loops together and owns startup/shutdown. On shutdown it resumes any box mid-hold before closing connections.
 - `huddle/server.py` — thin FastAPI layer over `Controller` for the phone UI.
 - `huddle/devices/` — one driver per box type, all sharing the `pause()` / `play()` / `ping()` interface. Roku only has a play/pause *toggle*, so its driver reads the player state first and won't toggle a box it didn't pause, or re-toggle after an uncertain command.
 
-## Phase 2 (not built yet)
-Put an HDMI splitter and a USB capture dongle on each box. An `AudioXCorrSource` implementing `OffsetSource` would cross-correlate the audio every ~30 s to get the offset within about 10 ms. An auto-sync task in `Controller` would call `await controller.sync(source=audio)` to correct drift; the engine already refuses to overlap it with manual syncs and nudges. Drivers and the UI don't need to change.
+- `huddle/audio/` — Phase 2:
+  - `listener.py` + `ring.py`: the `huddle listen` service. It keeps a timestamped 60 s ring buffer at 8 kHz mono.
+  - `clients.py`: talks to listeners over HTTP and syncs their clocks, plus the simulated listeners.
+  - `signal.py`: GCC-PHAT delay estimate with a confidence score.
+  - `source.py`: `AudioXCorrSource`, another `OffsetSource`.
+  - The auto loop lives in `Controller.auto_check`.
 
 ## Tests
 `.venv/bin/pytest`

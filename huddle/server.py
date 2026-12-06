@@ -15,8 +15,8 @@ log = logging.getLogger(__name__)
 STATIC = Path(__file__).parent / "static"
 
 
-def create_app(cfg: dict, dry_run: bool = False) -> FastAPI:
-    return build_app(Controller.from_config(cfg, dry_run=dry_run))
+def create_app(cfg: dict, dry_run: bool = False, simulate: bool = False) -> FastAPI:
+    return build_app(Controller.from_config(cfg, dry_run=dry_run, simulate=simulate))
 
 
 def build_app(ctl: Controller) -> FastAPI:
@@ -81,6 +81,23 @@ def build_app(ctl: Controller) -> FastAPI:
             raise HTTPException(400, str(e))
         except Exception as e:
             raise HTTPException(502, f"{tv}: {e}")
+        return ctl.status()
+
+    @app.post("/api/auto")
+    async def auto(on: bool):
+        try:
+            ctl.set_auto(on)
+        except NotReady as e:
+            raise HTTPException(400, str(e))
+        return ctl.status()
+
+    @app.post("/api/auto/check")
+    async def auto_check(confirm: bool = False):
+        """Measure from audio now (and sync if needed). confirm=true applies a big gap."""
+        try:
+            await ctl.auto_check(confirm=confirm)
+        except NotReady as e:
+            raise HTTPException(400, str(e))
         return ctl.status()
 
     @app.post("/api/ping")

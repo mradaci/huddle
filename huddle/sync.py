@@ -54,6 +54,7 @@ class SyncEngine:
         self.aligning = False
         self._io = {tv: asyncio.Lock() for tv in devices}
         self._tasks: set[asyncio.Task] = set()
+        self.last_hold_end = float("-inf")  # time.monotonic() when the latest hold finished
 
     # -- planning -----------------------------------------------------------
 
@@ -137,6 +138,7 @@ class SyncEngine:
         def done(t: asyncio.Task) -> None:  # runs even if cancelled before starting
             self._tasks.discard(t)
             self.busy.discard(tv)
+            self.last_hold_end = time.monotonic()
 
         task.add_done_callback(done)
         return task
