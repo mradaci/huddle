@@ -1,0 +1,29 @@
+[project]
+name = "huddle"
+version = "0.1.0"
+description = "Keep multiple TVs' live streams aligned by pausing the leading streaming boxes over the LAN"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "httpx>=0.27",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+appletv = ["pyatv>=0.14"]
+androidtv = ["adb-shell[async]>=0.4"]
+discovery = ["zeroconf>=0.130", "pyatv>=0.14"]
+all = ["pyatv>=0.14", "adb-shell[async]>=0.4", "zeroconf>=0.130"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+huddle = "huddle.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

@@ -1,0 +1,19 @@
+# Copy to config.yaml (or run `huddle discover`) and edit.
+server:
+  host: 0.0.0.0
+  port: 8000
+sync:
+  deadband_s: 0.25      # ignore leads smaller than this
+  max_hold_s: 60        # holds longer than this need confirm=true
+tvs:
+  - name: Living Room
+    driver: roku          # roku | appletv | androidtv | fake
+    host: 192.168.1.50
+  - name: Bedroom
+    driver: appletv
+    host: 192.168.1.51
+    # filled in by `huddle pair-appletv "Bedroom"`
+    credentials: null
+  - name: Basement
+    driver: androidtv     # Fire TV / Google TV with ADB debugging enabled
+    host: 192.168.1.52
