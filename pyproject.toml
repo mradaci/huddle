@@ -3,6 +3,7 @@ name = "huddle"
 version = "0.1.0"
 description = "Keep multiple TVs' live streams aligned by pausing the leading streaming boxes over the LAN"
 requires-python = ">=3.11"
+license = "MIT"
 dependencies = [
     "fastapi>=0.110",
     "uvicorn>=0.29",

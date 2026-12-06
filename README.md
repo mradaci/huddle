@@ -34,3 +34,6 @@ Put an HDMI splitter and a USB capture dongle on each box. An `AudioXCorrSource`
 
 ## Tests
 `.venv/bin/pytest`
+
+## License
+MIT, see [LICENSE](LICENSE).
